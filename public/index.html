@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TR-8 Studio</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 1.5rem; background: #f8fafc; color: #0f172a; }
+  header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; justify-content: space-between; }
+  h1 { margin: 0; font-size: 1.4rem; }
+  .sub { color: #64748b; margin: 0.25rem 0 0; }
+  .controls { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+  select, button { font: inherit; padding: 0.4rem 0.7rem; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 1rem; margin-top: 1.25rem; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1rem; }
+  .card h2 { font-size: 1rem; margin: 0 0 0.25rem; }
+  .card p { margin: 0.25rem 0; font-size: 0.875rem; color: #475569; }
+  .meta { font-size: 0.75rem !important; color: #94a3b8 !important; }
+  .stage { min-height: 76px; display: grid; place-items: center; gap: 0.5rem; padding: 0.75rem; background: #f1f5f9; border-radius: 8px; overflow: hidden; margin-top: 0.5rem; }
+  .sample { background: #2563eb; color: #fff; padding: 0.75rem 1.25rem; border-radius: 8px; text-align: center; min-width: 120px; }
+  .row { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 12px; overflow: auto; max-height: 420px; font-size: 0.8rem; }
+  .hidden { display: none; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #0b1220; color: #e2e8f0; }
+    .card { background: #111827; border-color: #1f2937; }
+    .stage { background: #1f2937; }
+    select, button { background: #111827; color: #e2e8f0; border-color: #374151; }
+  }
+</style>
+<style id="recipe-css"></style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>TR-8 Studio</h1>
+    <p class="sub">CSS transition recipes with live preview. Every recipe ships a prefers-reduced-motion fallback.</p>
+  </div>
+  <div class="controls">
+    <label>Category
+      <select id="category"><option value="">All</option></select>
+    </label>
+    <label>Copy format
+      <select id="format">
+        <option value="plain">Plain CSS</option>
+        <option value="vars">CSS variables</option>
+        <option value="tailwind">Tailwind notes</option>
+      </select>
+    </label>
+    <button id="toggle-all" type="button">Toggle all</button>
+  </div>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<h2>Generated CSS</h2>
+<p class="sub">Select recipes with the checkboxes, then copy. Nothing selected copies the whole catalogue.</p>
+<div class="row">
+  <button id="copy" type="button">Copy CSS</button>
+  <span id="copy-status" role="status"></span>
+</div>
+<pre id="css-out">Loading...</pre>
+
+<script>
+  var state = { recipes: [], selected: new Set() };
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function sampleFor(recipe) {
+    var stage = el('div', 'stage');
+    if (recipe.delayStep) {
+      for (var i = 0; i < 4; i += 1) {
+        var item = el('div', 'sample tr8-' + recipe.id, 'Item ' + (i + 1));
+        item.style.setProperty('--i', i);
+        stage.appendChild(item);
+      }
+      return stage;
+    }
+    var sample = el('div', 'sample tr8-' + recipe.id, recipe.name);
+    sample.tabIndex = 0;
+    if (recipe.id === 'progress-fill') sample.style.setProperty('--value', '0.72');
+    stage.appendChild(sample);
+    return stage;
+  }
+
+  function render() {
+    var grid = document.getElementById('grid');
+    grid.textContent = '';
+    var category = document.getElementById('category').value;
+    state.recipes
+      .filter(function (r) { return !category || r.category === category; })
+      .forEach(function (recipe) {
+        var card = el('section', 'card');
+        card.appendChild(el('h2', '', recipe.name));
+        card.appendChild(el('p', '', recipe.description));
+        card.appendChild(el('p', 'meta',
+          recipe.id + ' · ' + recipe.category + ' · ' + recipe.duration + 'ms · ' + recipe.easing + ' · ' + recipe.trigger));
+        card.appendChild(sampleFor(recipe));
+        var row = el('div', 'row');
+        if (recipe.trigger === 'class' || recipe.kind === 'keyframes') {
+          var toggle = el('button', '', 'Toggle');
+          toggle.type = 'button';
+          toggle.addEventListener('click', function () {
+            card.querySelectorAll('.sample').forEach(function (s) {
+              s.classList.toggle('is-active');
+              if (s.classList.contains('is-active')) {
+                s.style.animation = 'none';
+                void s.offsetWidth;
+                s.style.animation = '';
+              }
+            });
+          });
+          row.appendChild(toggle);
+        } else {
+          row.appendChild(el('span', 'meta', recipe.trigger === 'hover' ? 'Hover / focus the sample' : 'Press the sample'));
+        }
+        var label = el('label', '');
+        var box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = state.selected.has(recipe.id);
+        box.addEventListener('change', function () {
+          if (box.checked) state.selected.add(recipe.id);
+          else state.selected.delete(recipe.id);
+          refreshCss();
+        });
+        label.appendChild(box);
+        label.appendChild(document.createTextNode(' include in copy'));
+        row.appendChild(label);
+        card.appendChild(row);
+        grid.appendChild(card);
+      });
+  }
+
+  function refreshCss() {
+    var format = document.getElementById('format').value;
+    fetch('/api/css', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: Array.from(state.selected), format: format }),
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        document.getElementById('css-out').textContent = data.css || data.error;
+      });
+  }
+
+  fetch('/api/recipes')
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      state.recipes = data.recipes;
+      var categories = Array.from(new Set(data.recipes.map(function (r) { return r.category; })));
+      var select = document.getElementById('category');
+      categories.forEach(function (c) {
+        var opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = c;
+        select.appendChild(opt);
+      });
+      return fetch('/api/css', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ format: 'plain' }),
+      });
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      document.getElementById('recipe-css').textContent = data.css;
+      render();
+      refreshCss();
+    });
+
+  document.getElementById('category').addEventListener('change', render);
+  document.getElementById('format').addEventListener('change', refreshCss);
+  document.getElementById('toggle-all').addEventListener('click', function () {
+    document.querySelectorAll('.sample').forEach(function (s) {
+      s.classList.toggle('is-active');
+    });
+  });
+  document.getElementById('copy').addEventListener('click', function () {
+    var text = document.getElementById('css-out').textContent;
+    var status = document.getElementById('copy-status');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(
+        function () { status.textContent = 'Copied.'; },
+        function () { status.textContent = 'Copy failed; select the text manually.'; },
+      );
+    } else {
+      status.textContent = 'Clipboard unavailable; select the text manually.';
+    }
+  });
+</script>
+</body>
+</html>
