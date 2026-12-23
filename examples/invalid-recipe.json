@@ -1,0 +1,1 @@
+{"category":"entrance","duration":-50,"easing":"wobble-extreme","from":{"colour":"red","opacity":"0"},"id":"Bad Recipe!","kind":"transition","name":"Broken Example","properties":["opacity","colour"],"to":{"opacity":"1"},"trigger":"class"}
